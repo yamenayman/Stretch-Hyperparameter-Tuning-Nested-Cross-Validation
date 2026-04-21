@@ -14,14 +14,12 @@ warnings.filterwarnings('ignore')
 def load_and_preprocess_data():
     df = pd.read_csv('data/telecom_churn.csv')
     df = df.drop(columns=['customer_id'])
-    
-    # Handle missing values if any
+
     df = df.dropna()
     
     X = df.drop(columns=['churned'])
     y = df['churned']
-    
-    # Encode categorical variables
+
     categorical_cols = X.select_dtypes(include=['object']).columns
     X = pd.get_dummies(X, columns=categorical_cols, drop_first=True)
     
@@ -43,21 +41,20 @@ def part1_grid_search(X, y):
     print(f"Best parameters: {grid.best_params_}")
     print(f"Best F1 Score: {grid.best_score_:.4f}")
     
-    # Extract results for heatmap
+
     results = pd.DataFrame(grid.cv_results_)
     
-    # We will fix min_samples_split at its best value for the heatmap
+
     best_min_samples = grid.best_params_['min_samples_split']
     filtered_results = results[results['param_min_samples_split'] == best_min_samples]
     
-    # Create pivot table for the heatmap
+
     heatmap_data = filtered_results.pivot(
         index='param_max_depth',
         columns='param_n_estimators',
         values='mean_test_score'
     )
-    
-    # Handle 'None' if it exists in index by casting to string for plotting
+
     heatmap_data.index = [str(idx) if pd.notna(idx) else 'None' for idx in heatmap_data.index]
     
     plt.figure(figsize=(8, 6))
@@ -83,14 +80,13 @@ def nested_cv(model, param_grid, inner_cv, X, y):
         X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
         y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
         
-        # Inner CV to tune hyperparameters
         grid = GridSearchCV(model, param_grid, cv=inner_cv, scoring='f1', n_jobs=-1)
         grid.fit(X_train, y_train)
         
-        # Record inner best score
+
         inner_scores.append(grid.best_score_)
         
-        # Evaluate on outer test fold
+
         best_model = grid.best_estimator_
         preds = best_model.predict(X_test)
         outer_scores.append(f1_score(y_test, preds))
@@ -98,13 +94,13 @@ def nested_cv(model, param_grid, inner_cv, X, y):
     return np.mean(inner_scores), np.mean(outer_scores)
 
 def part2_nested_cv(X, y, rf_param_grid, inner_cv):
-    print("=== Part 2: Nested Cross-Validation ===")
+
     
-    # Random Forest
+
     rf = RandomForestClassifier(random_state=42, class_weight='balanced')
     rf_inner_mean, rf_outer_mean = nested_cv(rf, rf_param_grid, inner_cv, X, y)
     
-    # Decision Tree
+
     dt = DecisionTreeClassifier(random_state=42, class_weight='balanced')
     dt_param_grid = {
         'max_depth': [3, 5, 10, 20, None],
@@ -131,11 +127,11 @@ def part2_nested_cv(X, y, rf_param_grid, inner_cv):
     with open('nested_cv_results.md', 'w') as f:
         f.write("# Nested CV Comparison Table\n\n")
         f.write(md_table)
-    print("\nNested CV results saved to nested_cv_results.md")
+
 
 if __name__ == "__main__":
     X, y = load_and_preprocess_data()
-    # Explicitly reset index to ensure .iloc works properly
+
     X = X.reset_index(drop=True)
     y = y.reset_index(drop=True)
     
